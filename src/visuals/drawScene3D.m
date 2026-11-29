@@ -93,7 +93,7 @@ end
 %% ===== Proximity view: ISS =====
 H.layer.iss = hggroup('Parent', H.sceneTf);
 H.issTf = hgtransform('Parent', H.layer.iss, 'Matrix', [V.M_SO zeros(3,1); zeros(1,3) 1]);
-drawParts(Mx.iss, H.issTf);
+drawParts(Mx.iss, [0,0,7], H.issTf);
 drawTriad(H.issTf, 30, {'x_S', 'y_S', 'z_S'}, '-');
 pe = Mx.port_S + 25*Mx.port_axis_S;
 line([Mx.port_S(1) pe(1)], [Mx.port_S(2) pe(2)], [Mx.port_S(3) pe(3)], 'Color', [1 0.3 1], ...
@@ -123,7 +123,7 @@ H.arrow(4).Parent = H.layer.torque;
 H.arrow_len_m = L;
 
 H.layer.chaserMesh = hggroup('Parent', H.chsScale);
-drawParts(Mx.chaser, H.layer.chaserMesh);
+drawParts(Mx.chaser, zeros(1,3), H.layer.chaserMesh);
 drawTriad(H.layer.chaserMesh, 6, {'b_1', 'b_2', 'b_3'}, '-');
 
 %% ===== Proximity view: line of sight, docking axis, approach trace =====
@@ -210,7 +210,7 @@ axE.UserData = struct('listener', lis);
 end
 
 %% ===== Local functions =====
-function drawParts(parts, parent)
+function drawParts(parts, offset, parent)
 % Draw mesh parts as lit patches under a transform.
 %
 % Inputs:
@@ -220,7 +220,7 @@ function drawParts(parts, parent)
 %   (none)
 
 for k = 1:numel(parts)
-    patch('Parent', parent, 'Vertices', parts(k).V, 'Faces', parts(k).F, 'FaceColor', parts(k).color, ...
+    patch('Parent', parent, 'Vertices', offset+parts(k).V, 'Faces', parts(k).F, 'FaceColor', parts(k).color, ...
           'EdgeColor', 'none', 'FaceLighting', 'gouraud', 'AmbientStrength', 0.45);
 end
 end
