@@ -131,6 +131,10 @@ switch cam
             r = max(V.range_m) + 80;
             set(ax, 'CameraTarget', [-0.4*max(V.range_m) 0 0], 'CameraPosition', r*[-0.9 -1.3 -0.8], ...
                 'CameraUpVector', up, 'CameraViewAngleMode', 'auto');
+            if ~H.zoomed
+                camzoom(ax, 1.5);
+                H.zoomed = 1;
+            end
         end
 end
 if newcam || ~strcmp(cam, 'iss') % Transform scene only when detected cam change OR not ISS cam

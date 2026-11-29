@@ -2408,18 +2408,41 @@ classdef ADCS_MATLAB_App < matlab.apps.AppBase
             app.VisTimeLabel.Layout.Column = 9;
 
             %% ===== Views =====
-            vg = uigridlayout(g, [1 3]);
+            %%%%% ORIGINAL
+            % vg = uigridlayout(g, [1 3]);
+            % vg.Layout.Row = 2;
+            % vg.Layout.Column = 1;
+            % vg.Padding = [0 0 0 0];
+            % vg.ColumnWidth = {'1x', '1.4x', 210};
+            % vg.RowHeight = {'1x'};
+            % app.VisGlobalAxes = uiaxes(vg);
+            % app.VisGlobalAxes.Layout.Row = 1;
+            % app.VisGlobalAxes.Layout.Column = 1;
+            % pp = uipanel(vg, 'BorderType', 'none', 'BackgroundColor', [0.03 0.03 0.08]);
+            % pp.Layout.Row = 1;
+            % pp.Layout.Column = 2;
+            % pg = uigridlayout(pp, [1,1], 'Padding', zeros(1,4), 'BackgroundColor', [0.03 0.03 0.08]);
+            % app.VisEarthAxes = uiaxes(pg);
+            % app.VisEarthAxes.Layout.Row = 1;
+            % app.VisEarthAxes.Layout.Column = 1;
+            % app.VisProxAxes = uiaxes(pg);
+            % app.VisProxAxes.Layout.Row = 1;
+            % app.VisProxAxes.Layout.Column = 1;
+            
+            %%%%% NEW (Hide global view)
+            vg = uigridlayout(g, [1 2]);
             vg.Layout.Row = 2;
             vg.Layout.Column = 1;
             vg.Padding = [0 0 0 0];
-            vg.ColumnWidth = {'1x', '1.4x', 210};
+            vg.ColumnWidth = {'1x', 210};
             vg.RowHeight = {'1x'};
-            app.VisGlobalAxes = uiaxes(vg);
-            app.VisGlobalAxes.Layout.Row = 1;
-            app.VisGlobalAxes.Layout.Column = 1;
+            hp = uipanel(vg, 'Visible','off'); %Global attached to a HIDDEN PANEL
+            hp.Layout.Row = 1;
+            hp.Layout.Column = 1;
+            app.VisGlobalAxes = uiaxes(hp);
             pp = uipanel(vg, 'BorderType', 'none', 'BackgroundColor', [0.03 0.03 0.08]);
             pp.Layout.Row = 1;
-            pp.Layout.Column = 2;
+            pp.Layout.Column = 1;
             pg = uigridlayout(pp, [1,1], 'Padding', zeros(1,4), 'BackgroundColor', [0.03 0.03 0.08]);
             app.VisEarthAxes = uiaxes(pg);
             app.VisEarthAxes.Layout.Row = 1;
@@ -2427,16 +2450,13 @@ classdef ADCS_MATLAB_App < matlab.apps.AppBase
             app.VisProxAxes = uiaxes(pg);
             app.VisProxAxes.Layout.Row = 1;
             app.VisProxAxes.Layout.Column = 1;
-            % title(app.VisGlobalAxes, 'ECI view');
-            % title(app.VisProxAxes, 'ISS-centered LVLH view');
-            % grid(app.VisGlobalAxes, 'on');
-            % grid(app.VisProxAxes, 'on');
+
 
             %% ===== Display Options =====
             nL = size(app.VisLayers, 1);
             dispOptg = uigridlayout(vg, [7+nL, 1]);
             dispOptg.Layout.Row = 1;
-            dispOptg.Layout.Column = 3;
+            dispOptg.Layout.Column = 2;  % ORIGINAL-3, NEW-2
             dispOptg.RowHeight = repmat({22}, 1, 7+nL);
             dispOptg.RowSpacing = 4;
             addLabel(app, dispOptg, 1, 1, 'Attitude error drawn x', 'Display only; numbers always show true values');

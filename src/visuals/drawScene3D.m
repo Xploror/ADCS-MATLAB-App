@@ -100,6 +100,8 @@ line([Mx.port_S(1) pe(1)], [Mx.port_S(2) pe(2)], [Mx.port_S(3) pe(3)], 'Color', 
      'LineStyle', '--', 'LineWidth', 1.5, 'Parent', H.issTf);
 text(pe(1), pe(2), pe(3), ' Docking Port', 'Color', [1 0.5 1], 'FontSize', 8, 'Parent', H.issTf);
 
+H.zoomed = 0;  % Zooming flag only for ISS cam
+
 %% ===== Proximity view: reference ghost, chaser, torque arrows =====
 
 H.layer.reference = hggroup('Parent', H.sceneTf);
@@ -158,7 +160,7 @@ zlabel(axP, 'o_3 [m]');
 light(axP, 'Position', [0.3 0.2 -1], 'Style', 'infinite');
 light(axP, 'Position', [-0.5 -0.8 0.4], 'Style', 'infinite', 'Color', [0.4 0.4 0.45]);
 H.hud = text(axP, 0.01, 0.01, '', 'Units', 'normalized', 'VerticalAlignment', 'bottom', ...
-             'Color', fg, 'FontSize', 9, 'FontName', 'FixedWidth', 'Interpreter', 'none');
+             'Color', fg, 'FontSize', 12, 'FontName', 'FixedWidth', 'Interpreter', 'none');
 t = title(axP, sprintf('Proximity view, LVLH centred on the ISS (ISS mesh: %s)', meshLabel(Mx.iss_source)), ...
       'Color', fg, 'Interpreter', 'none');
 t.Position(1) = -30;
