@@ -46,6 +46,8 @@ else
     H.earth = surf(axG, R*X, R*Y, R*Z, 'CData', img, 'FaceColor', 'texturemap', 'EdgeColor', 'none');
 end
 H.earth.FaceLighting = 'gouraud';
+H.EarthTf = hgtransform('Parent', axG);
+H.earth.Parent = H.EarthTf;
 
 H.layer.orbits = hggroup('Parent', axG);
 plot3(V.orbit_E(:,1)*km, V.orbit_E(:,2)*km, V.orbit_E(:,3)*km, '--', 'Color', [0.5 0.8 1], 'Parent', H.layer.orbits);
@@ -91,12 +93,14 @@ end
 %% ===== Proximity view: ISS =====
 H.layer.iss = hggroup('Parent', H.sceneTf);
 H.issTf = hgtransform('Parent', H.layer.iss, 'Matrix', [V.M_SO zeros(3,1); zeros(1,3) 1]);
-drawParts(Mx.iss, H.issTf);
+drawParts(Mx.iss, [0,0,7], H.issTf);
 drawTriad(H.issTf, 30, {'x_S', 'y_S', 'z_S'}, '-');
 pe = Mx.port_S + 25*Mx.port_axis_S;
 line([Mx.port_S(1) pe(1)], [Mx.port_S(2) pe(2)], [Mx.port_S(3) pe(3)], 'Color', [1 0.3 1], ...
      'LineStyle', '--', 'LineWidth', 1.5, 'Parent', H.issTf);
 text(pe(1), pe(2), pe(3), ' Docking Port', 'Color', [1 0.5 1], 'FontSize', 8, 'Parent', H.issTf);
+
+H.zoomed = 0;  % Zooming flag only for ISS cam
 
 %% ===== Proximity view: reference ghost, chaser, torque arrows =====
 
@@ -121,7 +125,7 @@ H.arrow(4).Parent = H.layer.torque;
 H.arrow_len_m = L;
 
 H.layer.chaserMesh = hggroup('Parent', H.chsScale);
-drawParts(Mx.chaser, H.layer.chaserMesh);
+drawParts(Mx.chaser, zeros(1,3), H.layer.chaserMesh);
 drawTriad(H.layer.chaserMesh, 6, {'b_1', 'b_2', 'b_3'}, '-');
 
 %% ===== Proximity view: line of sight, docking axis, approach trace =====
@@ -148,7 +152,7 @@ ylim(axP, [lo(2) hi(2)]);
 zlim(axP, [lo(3) hi(3)]);
 set(axP, 'XTickMode', 'manual', 'YTickMode', 'manual', 'ZTickMode', 'manual', ...
     'PlotBoxAspectRatioMode', 'manual');
-axP.Clipping = 'on';
+axP.Clipping = 'off';
 styleAxes(axP, space, fg);
 xlabel(axP, 'o_1 [m]');
 ylabel(axP, 'o_2 [m]');
@@ -156,17 +160,59 @@ zlabel(axP, 'o_3 [m]');
 light(axP, 'Position', [0.3 0.2 -1], 'Style', 'infinite');
 light(axP, 'Position', [-0.5 -0.8 0.4], 'Style', 'infinite', 'Color', [0.4 0.4 0.45]);
 H.hud = text(axP, 0.01, 0.01, '', 'Units', 'normalized', 'VerticalAlignment', 'bottom', ...
-             'Color', fg, 'FontSize', 9, 'FontName', 'FixedWidth', 'Interpreter', 'none');
+             'Color', fg, 'FontSize', 12, 'FontName', 'FixedWidth', 'Interpreter', 'none');
 t = title(axP, sprintf('Proximity view, LVLH centred on the ISS (ISS mesh: %s)', meshLabel(Mx.iss_source)), ...
       'Color', fg, 'Interpreter', 'none');
 t.Position(1) = -30;
 t.Position(2) = 450;
 axP.UserData = struct('camera', ''); % frame cache
 hold(axP, 'off');
+
+
+%% ===== Proximity view: scaled Earth behind follow camera =====
+axE = optField(opts, 'earth_axes', []);
+H.axE = axE;
+if isempty(axE)
+    return;
+end
+cla(axE);
+hold(axE, 'on');
+H.layer.earthP = hggroup('Parent', axE);        % user-layer toggle
+H.earthcam = hggroup('Parent', H.layer.earthP, 'Visible', 'off');
+H.pearthTf = hgtransform('Parent', H.earthcam);
+rE = V.R_E/V.R_orb;
+[Xe, Ye, Ze] = sphere(120);
+if isempty(img)
+    surf(rE*Xe, rE*Ye, rE*Ze, 'FaceColor', [0.20 0.40 0.80], 'EdgeColor','none', ...
+        'FaceLighting', 'gouraud', 'AmbientStrength',0.25, 'Parent', H.pearthTf);
+else
+    surf(rE*Xe, rE*Ye, rE*Ze, 'CData', img, 'FaceColor', 'texturemap', 'EdgeColor','none', ...
+        'FaceLighting', 'gouraud', 'AmbientStrength',0.25, 'Parent', H.pearthTf);
+end
+H.pSun = light(axE, 'Position', [0 0 -1], 'Style', 'infinite');
+axis(axE, 'equal');
+set(axE,'XLim',[-2,2],'YLim',[-2,2],'ZLim',[-2,2],'Visible','off','Clipping','off', ...
+    'Projection','perspective','PositionConstraint','innerposition','PlotBoxAspectRatioMode','manual', ...
+    'HitTest','off','PickableParts','none');
+axE.Toolbar.Visible = 'off';
+disableDefaultInteractivity(axE);
+hold(axE, 'off');
+H.syncEarth = @() syncEarthCamera(axP, axE);
+if isstruct(axE.UserData) && isfield(axE.UserData, 'listener')
+    delete(axE.UserData.listener);
+end
+lis = [];
+try
+    lis = addlistener(axP, {'CameraPosition', 'CameraTarget', 'CameraUpVector', 'CameraViewAngle'}, ...
+                        'PostSet', @(~,~) syncEarthCamera(axP, axE));
+catch
+end
+axE.UserData = struct('listener', lis);
+
 end
 
 %% ===== Local functions =====
-function drawParts(parts, parent)
+function drawParts(parts, offset, parent)
 % Draw mesh parts as lit patches under a transform.
 %
 % Inputs:
@@ -176,7 +222,7 @@ function drawParts(parts, parent)
 %   (none)
 
 for k = 1:numel(parts)
-    patch('Parent', parent, 'Vertices', parts(k).V, 'Faces', parts(k).F, 'FaceColor', parts(k).color, ...
+    patch('Parent', parent, 'Vertices', offset+parts(k).V, 'Faces', parts(k).F, 'FaceColor', parts(k).color, ...
           'EdgeColor', 'none', 'FaceLighting', 'gouraud', 'AmbientStrength', 0.45);
 end
 end
@@ -265,6 +311,20 @@ if strcmp(src, 'built-in')
 else
     s = 'NASA model';
 end
+end
+
+function syncEarthCamera(axP, axE)
+% Gives Earth axis the proximity camera's orientation, with its cam at
+% origin
+
+if ~isvalid(axP) || ~isvalid(axE)
+    return;
+end
+f = axP.CameraTarget - axP.CameraPosition;  % viewing direction in axP
+f = f/norm(f);                              % unit viewing direction
+set(axE, 'CameraPosition', zeros(1,3), 'CameraTarget', f, 'CameraUpVector', axP.CameraUpVector, ...
+    'CameraViewAngle', axP.CameraViewAngle);
+
 end
 
 function v = optField(s, name, default)

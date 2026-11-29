@@ -29,14 +29,30 @@ iss_file = optField(opts, 'iss_file', fullfile(root, 'assets', 'models', 'iss.st
 iss_R = optField(opts, 'iss_R', eye(3));             % [-] orientation fix for the STL
 iss_span = optField(opts, 'iss_span', 109);          % [m] ISS truss length (largest extent)
 
+chaser_file = optField(opts, 'chaser_file', fullfile(root, 'assets', 'models', 'chaser.stl'));
+chaser_R = optField(opts, 'chaser_R', eye(3));             % [-] orientation fix for the STL
+chaser_span = optField(opts, 'chaser_span', 9);          % [m] ISS truss length (largest extent)
+
 %% ===== Chaser (built in, about 3 m bus) =====
-grey = [0.70 0.70 0.72];
-blue = [0.10 0.18 0.45];
+Mx.chaser_source = 'built-in';
 c = struct('name', {}, 'V', {}, 'F', {}, 'color', {});
-c(end+1) = boxPart('bus', [-1.5 1.5; -1.1 1.1; -1.1 1.1], grey);
-c(end+1) = cylPart('docking probe', [1.5; 0; 0], [2.4; 0; 0], 0.35, [0.85 0.85 0.85]);
-c(end+1) = boxPart('solar array +y', [-0.8 0.8; 1.1 6.1; -0.03 0.03], blue);
-c(end+1) = boxPart('solar array -y', [-0.8 0.8; -6.1 -1.1; -0.03 0.03], blue);
+if ~isempty(chaser_file) && exist(chaser_file, 'file') == 2 && exist('stlread', 'file') == 2
+    TR = stlread(chaser_file);
+    P = TR.Points*chaser_R';
+    ctr = (max(P, [], 1) + min(P, [], 1))/2;         % [m] bounding-box centre
+    P = P - repmat(ctr, size(P, 1), 1);
+    span = max(max(P, [], 1) - min(P, [], 1));
+    P = P*(chaser_span/span);                           % [m] scaled to the chaser size
+    c(end+1) = struct('name', 'chaser sat model', 'V', P, 'F', TR.ConnectivityList, 'color', [0.80 0.80 1.00]);
+    Mx.chaser_source = chaser_file;
+else
+    grey = [0.70 0.70 0.72];
+    blue = [0.10 0.18 0.45];
+    c(end+1) = boxPart('bus', [-1.5 1.5; -1.1 1.1; -1.1 1.1], grey);
+    c(end+1) = cylPart('docking probe', [1.5; 0; 0], [2.4; 0; 0], 0.35, [0.85 0.85 0.85]);
+    c(end+1) = boxPart('solar array +y', [-0.8 0.8; 1.1 6.1; -0.03 0.03], blue);
+    c(end+1) = boxPart('solar array -y', [-0.8 0.8; -6.1 -1.1; -0.03 0.03], blue);
+end
 Mx.chaser = c;
 Mx.chaser_probe_B = [2.4; 0; 0];
 
@@ -61,8 +77,8 @@ else % ISS built-in
     s(end+1) = cylPart('forward node', [8; 0; 0], [22; 0; 0], 2.1, [0.85 0.85 0.85]);
     yc = [-48 -36 36 48];                            % [m] array centres along the truss
     for k = 1:numel(yc)
-        s(end+1) = boxPart(sprintf('array %d fwd', k), [3 36; yc(k) - 5.75 yc(k) + 5.75; -4.05 -3.95], gold); %#ok<AGROW>
-        s(end+1) = boxPart(sprintf('array %d aft', k), [-36 -3; yc(k) - 5.75 yc(k) + 5.75; -4.05 -3.95], gold); %#ok<AGROW>
+        s(end+1) = boxPart(sprintf('array %d fwd', k), [3 36; yc(k) - 5.75 yc(k) + 5.75; -4.05 -3.95], gold);
+        s(end+1) = boxPart(sprintf('array %d aft', k), [-36 -3; yc(k) - 5.75 yc(k) + 5.75; -4.05 -3.95], gold);
     end
     Mx.port_S = [-28; 0; 0];
 end

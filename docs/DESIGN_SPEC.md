@@ -199,6 +199,8 @@ Simulink workspace or data-dictionary variable names: **`SC`, `RobustGains` (=RG
 
 `models/`: `mdl = build_ADCS_model(overwrite)` creates `models/ADCS_ComparisonHarness.slx` and `models/ADCS_Params.sldd`; `pushParamsToDictionary(cfg, ctrl_id)`
 
+`src/visual/` (3D playback, section 8): `V = buildVisualTrajectory(res, opts)`; `[m, t_play, ended] = visualSampleIndex(t, t_play, loop)`; `Mx = spacecraftMeshes(opts)`; `H = drawScene3D(axG, axP, V, Mx, opts)`; `updateScene3D(H, V, m, opts)`
+
 `app/`: `ADCS_MATLAB_App.m` (`classdef ... < matlab.apps.AppBase`)
 
 Root: `startup_ADCS.m` (adds paths). `examples/run_example_comparison.m`
@@ -237,3 +239,41 @@ Metadata: `ctrl_id`, `ctrl_name` (char), `engine` (`'simulink'|'reference'`), `S
 **Logged signal names** (line names, DataLogging on) must equal the `res` field names: `q, w, q_r, w_r, q_e, w_e, att_err_deg, s, tau_cmd, tau_rw, h_w, theta_hat, tau_d, tau_gg, tau_aero, tau_srp, tau_mag, qnorm, sat_flags`.
 
 `extractSimulinkResults` squeezes 3-D logged data ([n×1×N] or [N×n]) into [N×n] row-major.
+
+---------------------------------------------------------------------
+## 8. Visual layer `src/visual/` (3D playback, v1.2.0)
+
+The 3D View replays a stored `res`; it never runs the engines and changes no `res` field. Positions are kinematic, because the model has no translational dynamics.
+
+### 8.1 Geometry (`buildVisualTrajectory`, Octave-compatible)
+- ISS position in N: `r_I = R_orb [cos θ; sin θ; 0]`, with `θ = n t`.
+- Chaser position relative to the ISS in O:
+  - mode 2: `ρ_O = [−R; y; z]` from `approachProfile`;
+  - modes 0, 1, 3: `ρ_O = [−R_hold; 0; 0]`, an illustrative hold point with `R_hold = SC.R0` (the set initial distance).
+- Chaser position in N: `r_C = r_I + C_ONᵀ ρ_O`.
+- Display ECI (RAAN = 0): `r_E = C_EN r_N`, with `C_EN = [1 0 0; 0 cos i −sin i; 0 sin i cos i]`. This maps the model's Earth spin axis `[0; sin i; cos i]` (N) to `[0; 0; 1]`. Earth rotation is ignored, as in the model.
+- Body axes in O: `M_BO = C_ON C_BNᵀ`. Reference axes: `M_RO = C_ON C_RNᵀ`. ISS axes: `M_SO = C_SOᵀ` (default identity, i.e. +XVV/+ZLV).
+- Error magnification k (display only):
+  - `q_e = q ⊗ q_r*` (shortest path), `φ_e = 2 atan2(‖q_ev‖, q_e0)`, `ê = q_ev/‖q_ev‖`;
+  - `C_BN,disp = C([cos(kφ_e/2); ê sin(kφ_e/2)]) C_RN`, clamped at 180°, and exactly `C_BN` for k = 1;
+  - `M_BO,disp = C_ON C_BN,dispᵀ`.
+- Line of sight and pointing error (always the true attitude): `û = −ρ_O/‖ρ_O‖`, `e_point = atan2(‖û × b1‖, ûᵀ b1)`, with `b1 = M_BO e1`.
+- Torque arrows: `a_j = M_BO,disp e_j L τ_rw,j/τ_max`, drawn red when torque flag j is set. Momentum flags 4–6 are shown in the HUD.
+
+`V` fields: `t, mode, ctrl_id, ctrl_name, mag_k, R_E, R_orb, n, incl, C_EN, r_I_N, r_C_N, r_I_E, r_C_E [Nx3], orbit_E [361x3], sun_E, rho_O [Nx3], range_m, M_BO, M_BO_disp, M_RO [3x3xN], M_SO, u_O [Nx3], e_point_deg, att_err_deg, A_O [3x3xN], tau_frac, sat_tau, sat_h [Nx3], hold_point, pos_note, point_note`. Options: `mag_k` (1), `hold_range_m` (SC.R0), `C_SO` (eye), `arrow_len_m` (3).
+
+### 8.2 Time mapping (`visualSampleIndex`)
+Each tick the app advances `t_play ← t_play + σ Δt_wall` (σ = speed factor). `visualSampleIndex` wraps `t_play` modulo the run length when looping, or clamps it to `[t_1, t_N]` and reports `ended`, and returns the nearest stored sample.
+
+### 8.3 Meshes (`spacecraftMeshes`)
+The chaser is always built in: a 3 m bus, a docking probe on +b1 (tip at 2.4 m), and two arrays along ±b2. The ISS uses `assets/models/iss.stl` if it exists (centred, largest extent scaled to 109 m, optional `iss_R` rotation), otherwise a built-in model (109 m truss along y_S, modules along x_S, 8 array wings). The target port is the aft port on −x_S and is illustrative.
+
+### 8.4 Renderer (`drawScene3D`, `updateScene3D`, MATLAB graphics)
+These two functions use MATLAB graphics (uiaxes, hgtransform, quiver3), so they are exempt from the Octave rule (PROJECT_RULES R3).
+- **Global view (km).** Textured Earth (`assets/textures/earth.jpg`, else `topo.mat`, else a plain sphere), the full ISS orbit and the travelled arcs, markers, and the Sun direction.
+- **Proximity view (m, LVLH centred on the ISS, zenith up).** The ISS mesh and axes, the chaser in an hgtransform `[M_BO,disp ρ_O; 0 1]`, the reference axes (dotted), the line of sight, the docking axis, the approach trace, the torque arrows and the HUD.
+- **Layer groups.** `H.layer.{orbits, sun, lvlh, iss, chaser, reference, los, torque, trace}` toggle visibility.
+- **Camera presets.** `'iss'` (fixed orthographic LVLH view with axes and grid), `'chaser'` and `'docking'` (perspective follow views, zenith up). In the follow presets the camera stays fixed and the scene root `H.sceneTf` moves instead (chaser at the origin, or the scene expressed in the docking frame), because a moving uiaxes camera forces a full re-layout. The docking-axis ray is drawn in the chaser body frame, so it moves with the chaser transform. In follow presets the box, axis lines and grid are hidden.
+- **Panel clipping.** A close follow camera projects the plot box and nearby objects beyond the axes area, and uiaxes do not clip to their own area. The proximity axes therefore sits alone in a `uipanel` (background colour `H.bg`), which clips the view; follow presets also use `PositionConstraint = 'innerposition'` so the axes area stays fixed.
+- **Update cost (`updateScene3D(H, V, m, opts)`, option `force`, default true).** With `force = false` (playback) a cache in `axP.UserData` skips unchanged work: the chaser and reference transforms are set every frame; the torque arrows only when a fraction changes by more than 0.01 or a saturation flag flips; the line of sight when ρ moves by more than 0.25 m; growing lines when the decimated sample count changes; the HUD at most every 0.25 s; the camera only when the preset changes. `force = true` redraws everything (scrubbing, rebuild, tests).
+- **HUD.** Bottom-left of the proximity axes, in normalized units, so it does not overlap the top tick labels.
