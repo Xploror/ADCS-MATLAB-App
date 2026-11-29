@@ -29,7 +29,7 @@ These rules are binding for every agent (human or AI) that develops this project
 - Quaternions are scalar-first, `q = [q0; q1; q2; q3]`, and represent the attitude of frame B relative to frame N. `qToDCM(q)` returns C_BN, so `v_B = C_BN * v_N`.
 - Units are SI internally (rad, s, m, kg, N*m). Degrees appear only in user-level config fields suffixed `_deg` or `_degps`.
 - Every function called from a Simulink MATLAB Function block must be code-generation compatible: no cell arrays, no char or struct creation with dynamic fields, no `evalin`, fixed-size outputs, and only numeric struct fields.
-- Code in `src/` and `config/` must run in both MATLAB (R2021a+) and GNU Octave 8, so the reference engine can be tested without MATLAB. Use neither `string` class literals ("...") nor `arguments` blocks.
+- Code in `src/` and `config/` must run in both MATLAB (R2021a+) and GNU Octave 8, so the reference engine can be tested without MATLAB. Use neither `string` class literals ("...") nor `arguments` blocks. Exception: the renderer `src/visual/drawScene3D.m` and `updateScene3D.m` need MATLAB graphics; the rest of `src/visual` keeps the rule.
 
 ## R5. CLAUDE.md (mandatory, maintained by development agents)
 `CLAUDE.md` at the project root contains the project summary, terminology, inter-dependencies (between modules), intra-dependencies (within modules), invariants, a pointer to the `.local/notes.md`, and the CODE-SCAN section (file cross-check and `notes.md` creation under human approval). Update it whenever the structure or dependencies change, together with the `.local/notes.md` if it exists.
